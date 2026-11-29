@@ -1,0 +1,12 @@
+{
+  "id": "khoai_yeu",
+  "name": "Khoai yêu",
+  "family": "thao_moc_yeu",
+  "family": "moc_yeu",
+  "format": "phaser_atlas",
+  "actions": [
+    "idle",
+    "attack"
+  ],
+  "directional": false
+}
