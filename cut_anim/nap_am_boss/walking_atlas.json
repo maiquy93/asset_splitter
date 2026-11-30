@@ -1,143 +1,143 @@
 {
   "frames": {
-    "attack_frame_01": {
+    "walking_frame_01": {
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
         "y": 1
       }
     },
-    "attack_frame_02": {
+    "walking_frame_02": {
       "frame": {
-        "x": 45,
+        "x": 502,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
         "y": 1
       }
     },
-    "attack_frame_03": {
+    "walking_frame_03": {
       "frame": {
-        "x": 90,
+        "x": 1004,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
         "y": 1
       }
     },
-    "attack_frame_04": {
+    "walking_frame_04": {
       "frame": {
-        "x": 135,
+        "x": 1506,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
         "y": 1
       }
     },
-    "attack_frame_05": {
+    "walking_frame_05": {
       "frame": {
-        "x": 180,
+        "x": 2008,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
         "y": 1
       }
     },
-    "attack_frame_06": {
+    "walking_frame_06": {
       "frame": {
-        "x": 225,
+        "x": 2510,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "sourceSize": {
-        "w": 45,
-        "h": 64
+        "w": 502,
+        "h": 329
       },
       "pivot": {
         "x": 0.5,
@@ -147,13 +147,23 @@
   },
   "meta": {
     "app": "split_anim.js",
-    "version": "2.0",
-    "image": "attack_atlas.png",
+    "version": "3.0",
+    "image": "walking_atlas.png",
     "format": "RGBA8888",
     "size": {
-      "w": 270,
-      "h": 64
+      "w": 3012,
+      "h": 329
     },
-    "scale": "1"
+    "scale": "1",
+    "preset": "monster",
+    "baseSize": 128,
+    "maxScale": 3,
+    "fitMode": "height",
+    "frameSize": {
+      "w": 502,
+      "h": 329
+    },
+    "displayScale": 0.5541,
+    "resizeFilter": "native"
   }
 }

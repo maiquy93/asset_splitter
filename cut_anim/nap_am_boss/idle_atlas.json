@@ -4,20 +4,20 @@
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -26,22 +26,22 @@
     },
     "idle_frame_02": {
       "frame": {
-        "x": 44,
+        "x": 272,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -50,22 +50,22 @@
     },
     "idle_frame_03": {
       "frame": {
-        "x": 88,
+        "x": 544,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -74,22 +74,22 @@
     },
     "idle_frame_04": {
       "frame": {
-        "x": 132,
+        "x": 816,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -98,22 +98,22 @@
     },
     "idle_frame_05": {
       "frame": {
-        "x": 176,
+        "x": 1088,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -122,22 +122,22 @@
     },
     "idle_frame_06": {
       "frame": {
-        "x": 220,
+        "x": 1360,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "sourceSize": {
-        "w": 44,
-        "h": 64
+        "w": 272,
+        "h": 231
       },
       "pivot": {
         "x": 0.5,
@@ -147,13 +147,23 @@
   },
   "meta": {
     "app": "split_anim.js",
-    "version": "2.0",
+    "version": "3.0",
     "image": "idle_atlas.png",
     "format": "RGBA8888",
     "size": {
-      "w": 264,
-      "h": 64
+      "w": 1632,
+      "h": 231
     },
-    "scale": "1"
+    "scale": "1",
+    "preset": "monster",
+    "baseSize": 128,
+    "maxScale": 3,
+    "fitMode": "height",
+    "frameSize": {
+      "w": 272,
+      "h": 231
+    },
+    "displayScale": 0.5541,
+    "resizeFilter": "native"
   }
 }
