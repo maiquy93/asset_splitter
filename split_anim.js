@@ -228,25 +228,511 @@ function sanitizeSlug(raw) {
         .replace(/^_+|_+$/g, '');
 }
 
+// Danh sách hành động chuẩn & hậu tố hợp lệ để tách chính xác <entity_id>_<action>
+// kể cả khi tên quái/nhân vật có 3, 4, 5+ từ (vd: huyet_hoe_yeu, thiet_bi_co_thu, bach_cot_tinh_vuong_boss)
+// và action có nhiều thành phần (vd: skill_1, skill_2, attack_heavy_1, walk_left, special_attack, tan_cong_1).
+const PRIMARY_ACTION_WORDS = new Set([
+    // Đứng yên / di chuyển
+    'idle', 'stand', 'standing', 'breathe', 'breathing', 'wait', 'waiting', 'rest', 'resting',
+    'walk', 'walking', 'run', 'running', 'sprint', 'sprinting', 'move', 'moving',
+    'patrol', 'chase', 'flee', 'retreat', 'advance',
+    'fly', 'flying', 'hover', 'hovering', 'glide', 'gliding', 'float', 'floating',
+    'swim', 'swimming', 'climb', 'climbing', 'crawl', 'crawling', 'crouch', 'crouching',
+    'sneak', 'sneaking', 'jump', 'jumping', 'leap', 'leaping', 'hop', 'fall', 'falling',
+    'land', 'landing', 'dash', 'dashing', 'dodge', 'dodging', 'evade', 'evading',
+    'roll', 'rolling', 'slide', 'sliding', 'blink', 'teleport', 'teleporting', 'warp',
+    'burrow', 'emerge', 'spawn', 'spawning', 'despawn', 'appear', 'disappear', 'vanish',
+    'turn', 'turning', 'sit', 'sitting', 'sleep', 'sleeping', 'wake', 'waking',
+
+    // Tấn công / kỹ năng / chiến đấu
+    'attack', 'attacking', 'atk', 'hit', 'hitting', 'strike', 'striking',
+    'slash', 'slashing', 'stab', 'stabbing', 'thrust', 'swing', 'swinging',
+    'chop', 'bash', 'smash', 'smashing', 'slam', 'slamming', 'stomp', 'stomping',
+    'punch', 'punching', 'kick', 'kicking', 'bite', 'biting', 'claw', 'clawing',
+    'scratch', 'whip', 'sweep', 'cleave', 'lunge', 'pounce', 'grab', 'grabbing',
+    'shoot', 'shooting', 'shot', 'fire', 'firing', 'throw', 'throwing', 'toss',
+    'spit', 'spitting', 'breath', 'beam', 'laser', 'blast', 'bolt', 'wave', 'nova',
+    'explode', 'explosion', 'detonate', 'erupt', 'eruption',
+    'skill', 'sk', 'spell', 'cast', 'casting', 'channel', 'channeling', 'magic',
+    'ult', 'ultimate', 'special', 'super', 'combo', 'finisher', 'burst', 'barrage', 'volley',
+    'charge', 'charging', 'spin', 'spinning', 'whirlwind', 'push', 'pull',
+    'roar', 'roaring', 'howl', 'howling', 'scream', 'shriek', 'taunt', 'taunting',
+    'summon', 'summoning', 'revive', 'resurrect', 'transform', 'transforming', 'morph', 'evolve',
+    'enrage', 'enraging', 'berserk', 'rage', 'buff', 'debuff', 'heal', 'healing', 'cure',
+    'shield', 'barrier', 'curse', 'poison', 'burn', 'freeze', 'shock', 'zap', 'drain', 'absorb',
+
+    // Phòng thủ / trúng đòn / tử vong / tương tác
+    'block', 'blocking', 'guard', 'guarding', 'defend', 'defending', 'parry', 'parrying', 'counter',
+    'hurt', 'damage', 'damaged', 'dmg', 'pain', 'flinch', 'stagger', 'stun', 'stunned', 'dizzy',
+    'knockback', 'knockdown', 'frozen',
+    'die', 'dying', 'death', 'dead', 'defeat', 'defeated', 'ko',
+    'victory', 'win', 'winning', 'celebrate', 'lose', 'intro', 'outro',
+    'interact', 'talk', 'talking', 'eat', 'eating', 'drink', 'drinking',
+    'work', 'mine', 'mining', 'fish', 'fishing', 'dig', 'digging', 'gather', 'craft',
+    'open', 'close', 'carry', 'pickup', 'drop', 'equip', 'reload', 'aim', 'aiming', 'draw', 'sheathe',
+
+    // Từ khóa action tiếng Việt không dấu ít trùng tên quái
+    'chieu',
+]);
+
+// Các action cốt lõi xác nhận một entity độc lập khi đối chiếu hàng loạt
+const CORE_ENTITY_ACTION_ROOTS = new Set([
+    'idle', 'stand', 'standing', 'walk', 'walking', 'run', 'running', 'move', 'moving',
+    'fly', 'flying', 'swim', 'swimming',
+    'attack', 'attacking', 'atk', 'skill', 'sk', 'spell', 'cast', 'casting',
+    'ult', 'ultimate', 'special', 'combo',
+    'die', 'dying', 'death', 'dead', 'hurt', 'damage', 'damaged', 'dmg',
+    'spawn', 'jump', 'jumping', 'dash', 'dashing', 'dodge', 'block', 'guard', 'defend', 'parry',
+    'tan_cong', 'di_chuyen', 'dung_yen', 'ky_nang', 'tuyet_chieu', 'tu_vong', 'phong_thu', 'bi_danh',
+]);
+
+// Action gốc có thể ôm thêm từ action/mô tả phía sau (vd: skill_1_hit, skill_heal_2, attack_slash_1, special_roar)
+const UMBRELLA_ACTION_HEADS = new Set([
+    'skill', 'sk', 'attack', 'atk', 'spell', 'cast',
+    'ult', 'ultimate', 'special', 'combo',
+]);
+
+// Action container rất đặc trưng: nếu đứng ngay trước cụm action tùy chỉnh (vd: huyet_hoe_yeu_skill_root_1) vẫn gom vào action
+const STRONG_ACTION_CONTAINERS = new Set([
+    'skill', 'sk', 'spell', 'ult', 'ultimate',
+]);
+
+const ACTION_DIRECTION_WORDS = new Set([
+    'up', 'down', 'left', 'right', 'front', 'back', 'side', 'top', 'bottom',
+    'north', 'south', 'east', 'west', 'ne', 'nw', 'se', 'sw', 'n', 's', 'e', 'w',
+    'forward', 'backward', 'fwd', 'bwd', 'diag', 'diagonal',
+    'trai', 'phai', 'len', 'xuong', 'truoc', 'sau', 'ngang',
+]);
+
+const FALLBACK_DIRECTION_WORDS = new Set([
+    'up', 'down', 'left', 'right', 'front', 'back', 'side',
+    'north', 'south', 'east', 'west', 'ne', 'nw', 'se', 'sw',
+    'forward', 'backward', 'fwd', 'bwd',
+    'trai', 'phai', 'len', 'xuong', 'truoc', 'sau',
+]);
+
+const ACTION_PHASE_WORDS = new Set([
+    'start', 'begin', 'init', 'intro', 'prep', 'prepare', 'windup', 'anticipation', 'ready',
+    'mid', 'middle', 'loop', 'hold', 'active', 'release', 'impact', 'hit',
+    'end', 'finish', 'outro', 'recover', 'recovery', 'cooldown', 'cd', 'reset',
+    'in', 'out', 'enter', 'exit', 'land', 'fall',
+    'dau', 'giua', 'cuoi',
+]);
+
+const ACTION_QUALIFIER_WORDS = new Set([
+    'light', 'heavy', 'strong', 'weak', 'fast', 'slow', 'quick',
+    'normal', 'basic', 'regular', 'special', 'super', 'mega', 'ultra', 'hyper', 'ex', 'plus', 'max', 'final', 'alt', 'full',
+    'crit', 'critical', 'melee', 'ranged', 'range', 'close', 'far', 'long', 'short',
+    'aoe', 'single', 'multi', 'chain', 'charged', 'air', 'aerial', 'ground',
+    'phys', 'physical', 'passive', 'test', 'new', 'old', 'fix', 'fixed',
+    'anim', 'animation', 'sheet', 'sprite', 'spritesheet', 'atlas',
+    'manh', 'nhe', 'nhanh', 'cham',
+]);
+
+const COMPOUND_ACTION_PHRASES = new Set([
+    // Attack compounds
+    'heavy_attack', 'light_attack', 'normal_attack', 'basic_attack', 'special_attack',
+    'strong_attack', 'quick_attack', 'fast_attack', 'power_attack', 'super_attack',
+    'mega_attack', 'ultimate_attack', 'ult_attack', 'crit_attack', 'critical_attack',
+    'melee_attack', 'ranged_attack', 'range_attack', 'close_attack',
+    'jump_attack', 'air_attack', 'aerial_attack', 'dash_attack', 'run_attack', 'running_attack',
+    'charge_attack', 'charged_attack', 'spin_attack', 'combo_attack', 'aoe_attack',
+    'magic_attack', 'skill_attack', 'bite_attack', 'claw_attack', 'tail_attack',
+    'slam_attack', 'smash_attack', 'slash_attack', 'stab_attack', 'shoot_attack',
+    'area_attack', 'counter_attack', 'sneak_attack', 'stealth_attack', 'plunge_attack',
+    'ground_attack', 'double_attack', 'triple_attack', 'multi_attack',
+    'heavy_atk', 'light_atk', 'normal_atk', 'basic_atk', 'special_atk', 'ult_atk',
+    'attack_combo', 'attack_heavy', 'attack_light', 'attack_special',
+
+    // Skill / Spell compounds
+    'special_skill', 'ultimate_skill', 'ult_skill', 'super_skill', 'active_skill', 'passive_skill',
+    'aoe_skill', 'buff_skill', 'debuff_skill', 'heal_skill', 'attack_skill', 'magic_skill',
+    'summon_skill', 'dash_skill', 'cast_skill', 'use_skill', 'skill_cast', 'skill_combo',
+    'cast_spell', 'cast_magic', 'cast_buff', 'cast_heal', 'cast_ult', 'channel_spell',
+
+    // Idle / Movement compounds
+    'combat_idle', 'battle_idle', 'fight_idle', 'ready_idle', 'alert_idle', 'aggro_idle',
+    'fly_idle', 'flying_idle', 'hover_idle', 'swim_idle', 'crouch_idle', 'sit_idle',
+    'sleep_idle', 'hurt_idle', 'injured_idle', 'weak_idle', 'enrage_idle', 'rage_idle',
+    'crouch_walk', 'sneak_walk', 'stealth_walk', 'combat_walk', 'injured_walk', 'slow_walk', 'fast_walk',
+    'double_jump', 'triple_jump', 'wall_jump', 'wall_slide', 'wall_climb',
+    'jump_start', 'jump_mid', 'jump_fall', 'jump_land', 'jump_end',
+    'air_dash', 'back_dash', 'dash_back', 'back_step', 'step_back', 'side_step',
+    'dodge_roll', 'combat_roll',
+
+    // Hit / Status / Defense compounds
+    'take_hit', 'get_hit', 'hit_react', 'hit_reaction', 'take_damage', 'take_dmg',
+    'receive_hit', 'receive_damage', 'on_hit', 'be_hit',
+    'knock_back', 'knock_down', 'knock_up', 'stand_up', 'get_up', 'wake_up', 'rise_up',
+    'power_up', 'level_up', 'charge_up', 'speed_up', 'wind_up',
+    'sit_down', 'lie_down', 'fall_down', 'lay_down',
+    'guard_break', 'block_hit', 'shield_block', 'shield_bash', 'shield_slam', 'shield_up', 'parry_hit',
+
+    // Monster move compounds
+    'ground_slam', 'ground_smash', 'ground_pound', 'earth_shatter', 'body_slam',
+    'tail_whip', 'tail_sweep', 'wing_flap', 'wing_beat',
+    'fire_breath', 'ice_breath', 'poison_breath', 'poison_spit', 'acid_spit',
+    'web_shot', 'bow_shot', 'arrow_shot', 'charge_shot', 'rapid_fire', 'self_destruct',
+
+    // Action tiếng Việt không dấu (2 từ)
+    'tan_cong', 'ky_nang', 'tuyet_chieu', 'di_chuyen', 'dung_yen',
+    'phong_thu', 'ne_tranh', 'hoi_mau', 'trieu_hoi', 'bi_danh',
+    'tu_vong', 'gong_luc', 'bien_hinh', 'cuong_no', 'lam_choang',
+    'no_tung', 'chay_bo', 'di_bo', 'nhay_len', 'roi_xuong',
+    'dam_xuong', 'phun_doc', 'phun_lua',
+]);
+
+// Từ chỉ cấp bậc / biến thể thực thể: tránh gộp nhầm thực thể con (vd: slime_boss_roar) vào thực thể cha (slime)
+const ENTITY_VARIANT_GUARD_WORDS = new Set([
+    'boss', 'mini', 'elite', 'king', 'queen', 'lord', 'elder', 'ancient', 'giant',
+    'mob', 'enemy', 'npc', 'hero', 'player', 'char', 'character', 'minion', 'pet', 'mount',
+    'yeu', 'thu', 'vuong', 'tinh', 'quy', 'than', 'quai',
+]);
+
+function stripTrailingDigits(token) {
+    const match = /^([a-z]+)(\d+)$/.exec(token || '');
+    return match ? match[1] : (token || '');
+}
+
+function isPrimaryActionToken(token) {
+    if (!token) return false;
+    if (PRIMARY_ACTION_WORDS.has(token)) return true;
+    const base = stripTrailingDigits(token);
+    return base !== token && PRIMARY_ACTION_WORDS.has(base);
+}
+
+function isUmbrellaActionHead(token) {
+    if (!token) return false;
+    if (UMBRELLA_ACTION_HEADS.has(token)) return true;
+    const base = stripTrailingDigits(token);
+    return base !== token && UMBRELLA_ACTION_HEADS.has(base);
+}
+
+function isStrongActionContainer(token) {
+    if (!token) return false;
+    if (STRONG_ACTION_CONTAINERS.has(token)) return true;
+    const base = stripTrailingDigits(token);
+    return base !== token && STRONG_ACTION_CONTAINERS.has(base);
+}
+
+function isNumericOrVariantToken(token) {
+    if (!token) return false;
+    return (
+        /^\d+(?:f|fps|px|x|frames?)?$/.test(token) ||
+        /^v\d+$/.test(token) ||
+        /^(?:p|s|t|f|lv|lvl|stage|phase|part|step|form|type|var|ver|combo|hit|atk|sk|skill)\d+$/.test(token)
+    );
+}
+
+function isActionTrailingToken(token) {
+    if (!token) return false;
+    return (
+        isNumericOrVariantToken(token) ||
+        /^[a-z]$/.test(token) ||
+        /^(?:i|ii|iii|iv|v|vi)$/.test(token) ||
+        ACTION_DIRECTION_WORDS.has(token) ||
+        ACTION_PHASE_WORDS.has(token) ||
+        ACTION_QUALIFIER_WORDS.has(token)
+    );
+}
+
+function isFallbackAttachableSuffix(token) {
+    if (!token) return false;
+    return (
+        isNumericOrVariantToken(token) ||
+        FALLBACK_DIRECTION_WORDS.has(token) ||
+        ACTION_PHASE_WORDS.has(token)
+    );
+}
+
+function isCoreEntityAction(action) {
+    if (!action) return false;
+    const parts = String(action).split('_').filter(Boolean);
+    if (parts.length === 0) return false;
+    const first = parts[0];
+    const firstBase = stripTrailingDigits(first);
+    if (CORE_ENTITY_ACTION_ROOTS.has(first) || CORE_ENTITY_ACTION_ROOTS.has(firstBase)) {
+        return true;
+    }
+    if (parts.length >= 2) {
+        const pair = `${parts[0]}_${parts[1]}`;
+        const pairBase = `${parts[0]}_${stripTrailingDigits(parts[1])}`;
+        if (CORE_ENTITY_ACTION_ROOTS.has(pair) || CORE_ENTITY_ACTION_ROOTS.has(pairBase)) {
+            return true;
+        }
+        const secondBase = stripTrailingDigits(parts[1]);
+        if (
+            COMPOUND_ACTION_PHRASES.has(pair) &&
+            (CORE_ENTITY_ACTION_ROOTS.has(parts[1]) || CORE_ENTITY_ACTION_ROOTS.has(secondBase))
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function isIdleAction(action) {
+    return action === 'idle' || /^idle(?:_\d+|_[a-z0-9_]+|\d+)$/.test(action);
+}
+
+function buildSplitCandidate(tokens, splitIdx, confidence, isCompoundExtended = false) {
+    return {
+        splitIdx,
+        entityId: tokens.slice(0, splitIdx).join('_'),
+        action: tokens.slice(splitIdx).join('_'),
+        confidence,
+        isCompoundExtended,
+    };
+}
+
 /**
- * Phân tích tên file theo cú pháp <entity_id>_<action>.<ext>
- * (tách bằng dấu gạch dưới "_" cuối cùng).
- * Ví dụ:
- *   "dao_yeu_idle.png"   -> { entityId: "dao_yeu", action: "idle" }
- *   "sam_yeu_skill.webp" -> { entityId: "sam_yeu", action: "skill" }
+ * Phân tích chi tiết tên file theo cú pháp <entity_id>_<action>.<ext> từ phải sang trái:
+ * - Hỗ trợ tên quái/nhân vật có độ dài bất kỳ (1, 2, 3, 4, 5, 6+ từ).
+ * - Nhận diện chính xác action nhiều thành phần: skill_1, skill_2, attack_heavy_1,
+ *   walk_left, special_attack_2, skill_1_loop, take_hit, tan_cong_1...
+ * - Trả kèm danh sách ứng viên (candidates) để tầng gom nhóm hàng loạt (groupFilesByEntity)
+ *   xử lý các trường hợp trùng từ khóa hoặc action đặt tên tùy chỉnh.
  */
-function parseEntityAndAction(fileName) {
+function parseEntityAndActionDetailed(fileName) {
     const rawBaseName = path.basename(fileName, path.extname(fileName));
     const cleaned = sanitizeSlug(rawBaseName);
-    const lastUnderscore = cleaned.lastIndexOf('_');
+    const tokens = cleaned.split('_').filter(Boolean);
 
-    if (lastUnderscore <= 0 || lastUnderscore >= cleaned.length - 1) {
+    if (tokens.length < 2) {
         return null;
     }
 
-    const entityId = cleaned.slice(0, lastUnderscore);
-    const action = cleaned.slice(lastUnderscore + 1);
-    return { entityId, action };
+    const candidates = [];
+    const seenSplitIdx = new Set();
+    const addCandidate = (splitIdx, confidence, isCompoundExtended = false, prepend = false) => {
+        if (splitIdx < 1 || splitIdx >= tokens.length || seenSplitIdx.has(splitIdx)) return;
+        seenSplitIdx.add(splitIdx);
+        const cand = buildSplitCandidate(tokens, splitIdx, confidence, isCompoundExtended);
+        if (prepend) {
+            candidates.unshift(cand);
+        } else {
+            candidates.push(cand);
+        }
+    };
+
+    // Bước 1: Quét từ phải sang trái tìm điểm bắt đầu của cụm action chuẩn (primary / compound)
+    let matchedSplitIdx = -1;
+    for (let i = tokens.length - 1; i >= 1; i--) {
+        const tok = tokens[i];
+        const tokBase = stripTrailingDigits(tok);
+        const compoundPair = i >= 2 ? `${tokens[i - 1]}_${tok}` : null;
+        const compoundPairBase = i >= 2 ? `${tokens[i - 1]}_${tokBase}` : null;
+        const isCompound =
+            i >= 2 &&
+            (COMPOUND_ACTION_PHRASES.has(compoundPair) || COMPOUND_ACTION_PHRASES.has(compoundPairBase));
+        const isPrimary = isPrimaryActionToken(tok);
+
+        if (isCompound) {
+            // Nếu token sau cũng là primary action độc lập (vd: light_attack -> angel_of_light + attack),
+            // lưu thêm ứng viên không mở rộng để batch reconciliation ưu tiên nếu entity đã tồn tại.
+            addCandidate(i - 1, 'high', isPrimary);
+            if (isPrimary) {
+                addCandidate(i, 'high', false);
+            }
+            matchedSplitIdx = i - 1;
+            break;
+        }
+
+        if (isPrimary) {
+            addCandidate(i, 'high', false);
+            matchedSplitIdx = i;
+            break;
+        }
+
+        if (!isActionTrailingToken(tok)) {
+            break;
+        }
+    }
+
+    // Bước 2: Nếu đã khớp 1 action chuẩn, kiểm tra xem phía bên trái (xuyên qua các hậu tố như số/hướng)
+    // có action đầu mục (umbrella head: skill, attack, special, ult, combo, cast...) ôm trọn nó không.
+    // Ví dụ: huyet_hoe_yeu_skill_1_hit -> skill_1_hit; huyet_hoe_yeu_skill_heal_2 -> skill_heal_2.
+    if (matchedSplitIdx > 1) {
+        for (let j = matchedSplitIdx - 1; j >= 1; j--) {
+            const leftTok = tokens[j];
+            if (isUmbrellaActionHead(leftTok)) {
+                addCandidate(j, 'high', true, true);
+                matchedSplitIdx = j;
+                break;
+            }
+            if (!isActionTrailingToken(leftTok)) {
+                break;
+            }
+        }
+    }
+
+    // Bước 3: Fallback nếu action đặt tên tùy chỉnh không nằm trong từ điển chuẩn
+    if (candidates.length === 0) {
+        let splitIdx = tokens.length - 1;
+        while (
+            splitIdx > 1 &&
+            isFallbackAttachableSuffix(tokens[splitIdx]) &&
+            !/^\d+$/.test(tokens[splitIdx - 1])
+        ) {
+            splitIdx--;
+        }
+
+        // Nếu ngay trước từ action tùy chỉnh là container rõ ràng như "skill"/"ult"/"spell"
+        // (vd: huyet_hoe_yeu_skill_root_1), gom luôn từ container vào action.
+        if (splitIdx > 1 && isStrongActionContainer(tokens[splitIdx - 1])) {
+            addCandidate(splitIdx - 1, 'high', true);
+            addCandidate(splitIdx, 'low', false);
+        } else {
+            addCandidate(splitIdx, 'low', false);
+        }
+    }
+
+    const best = candidates[0];
+    return {
+        file: fileName,
+        cleaned,
+        tokens,
+        entityId: best.entityId,
+        action: best.action,
+        confidence: best.confidence,
+        candidates,
+    };
+}
+
+/**
+ * Phân tích tên file theo cú pháp <entity_id>_<action>.<ext>.
+ * Ví dụ:
+ *   "dao_yeu_idle.png"                  -> { entityId: "dao_yeu", action: "idle" }
+ *   "huyet_hoe_yeu_skill_1.png"         -> { entityId: "huyet_hoe_yeu", action: "skill_1" }
+ *   "thiet_bi_co_thu_attack_2.png"      -> { entityId: "thiet_bi_co_thu", action: "attack_2" }
+ *   "bach_cot_tinh_vuong_boss_idle.png" -> { entityId: "bach_cot_tinh_vuong_boss", action: "idle" }
+ */
+function parseEntityAndAction(fileName) {
+    const detailed = parseEntityAndActionDetailed(fileName);
+    if (!detailed) return null;
+    return { entityId: detailed.entityId, action: detailed.action };
+}
+
+/**
+ * Gom nhóm hàng loạt file ảnh theo entity_id với bước đối chiếu ngữ cảnh batch:
+ *  1. Phân tích từng file bằng parseEntityAndActionDetailed.
+ *  2. Khử nhập nhằng cho các cụm action mở rộng (vd: angel_of_light_attack khi đã có angel_of_light_idle).
+ *  3. Với các file action đặt tên tùy chỉnh (low confidence) hoặc chiêu thức phụ có tiền tố khớp
+ *     trùng hoàn toàn một entity cốt lõi trong batch (vd: huyet_hoe_yeu_blood_curse, huyet_hoe_yeu_root_slam,
+ *     huyet_hoe_yeu_skill_blood_burst), tự động gom về đúng thư mục entity đó.
+ */
+function groupFilesByEntity(files) {
+    const parsedItems = [];
+    const skippedFiles = [];
+
+    for (const file of files) {
+        const detailed = parseEntityAndActionDetailed(file);
+        if (!detailed) {
+            skippedFiles.push(file);
+            continue;
+        }
+        parsedItems.push(detailed);
+    }
+
+    // Bước 1: Thu thập tập entity đã được xác nhận không nhập nhằng từ các file high-confidence
+    const strictEntityCounts = new Map();
+    for (const item of parsedItems) {
+        const best = item.candidates[0];
+        if (best.confidence === 'high' && !best.isCompoundExtended) {
+            strictEntityCounts.set(best.entityId, (strictEntityCounts.get(best.entityId) || 0) + 1);
+        }
+    }
+
+    // Bước 2: Khử nhập nhằng cho các file có nhiều ứng viên tách (compound/umbrella extended)
+    for (const item of parsedItems) {
+        if (item.candidates.length <= 1) continue;
+        const primary = item.candidates[0];
+        if (!primary.isCompoundExtended) continue;
+
+        let chosen = primary;
+        for (let k = 1; k < item.candidates.length; k++) {
+            const alt = item.candidates[k];
+            if (alt.confidence !== 'high') continue;
+            const altConfirmed = (strictEntityCounts.get(alt.entityId) || 0) > 0;
+            const primaryConfirmed = (strictEntityCounts.get(primary.entityId) || 0) > 0;
+            // Nếu entity của ứng viên thay thế đã tồn tại rõ ràng trong batch (và dài hơn hoặc primary chưa có),
+            // ưu tiên ghép vào entity đó (vd: angel_of_light_attack -> angel_of_light / attack).
+            if (altConfirmed && (!primaryConfirmed || alt.entityId.length > chosen.entityId.length)) {
+                chosen = alt;
+            }
+        }
+        item.entityId = chosen.entityId;
+        item.action = chosen.action;
+        item.confidence = chosen.confidence;
+    }
+
+    // Bước 3: Xác định các entity cốt lõi (có ít nhất 1 action chuẩn cốt lõi như idle/attack/skill/walk/die...)
+    const coreEntities = new Set();
+    const entityHasCoreAction = new Map();
+    for (const item of parsedItems) {
+        if (item.confidence === 'high' && isCoreEntityAction(item.action)) {
+            coreEntities.add(item.entityId);
+            entityHasCoreAction.set(item.entityId, true);
+        }
+    }
+
+    // Sắp xếp danh sách coreEntities theo độ dài giảm dần để luôn khớp tiền tố dài nhất trước
+    const sortedCoreEntities = Array.from(coreEntities).sort((a, b) => b.length - a.length);
+
+    // Bước 4: Đối chiếu các file đặt tên action tùy chỉnh / chiêu thức phụ về đúng entity cốt lõi
+    for (const item of parsedItems) {
+        if (entityHasCoreAction.get(item.entityId)) continue;
+
+        for (const knownEntity of sortedCoreEntities) {
+            const prefix = `${knownEntity}_`;
+            if (!item.cleaned.startsWith(prefix)) continue;
+
+            const remainder = item.cleaned.slice(prefix.length);
+            if (!remainder) continue;
+
+            const firstRemToken = remainder.split('_')[0];
+            const firstRemBase = stripTrailingDigits(firstRemToken);
+
+            // Nếu phần dư bắt đầu bằng action đầu mục (vd: huyet_hoe_yeu_skill_blood_burst),
+            // hoặc không bắt đầu bằng số nguyên hay từ chỉ biến thể/cấp bậc quái (boss/king/elite/yeu/vuong...),
+            // gom về đúng entity cốt lõi thay vì tách ra thư mục lẻ.
+            if (
+                !/^\d+$/.test(firstRemToken) &&
+                (
+                    isUmbrellaActionHead(firstRemToken) ||
+                    isPrimaryActionToken(firstRemToken) ||
+                    (!ENTITY_VARIANT_GUARD_WORDS.has(firstRemToken) && !ENTITY_VARIANT_GUARD_WORDS.has(firstRemBase))
+                )
+            ) {
+                item.entityId = knownEntity;
+                item.action = remainder;
+                item.confidence = 'high';
+                break;
+            }
+        }
+    }
+
+    const entityGroups = new Map();
+    const duplicateWarnings = [];
+
+    for (const item of parsedItems) {
+        if (!entityGroups.has(item.entityId)) {
+            entityGroups.set(item.entityId, []);
+        }
+        const group = entityGroups.get(item.entityId);
+        const existing = group.find(g => g.action === item.action);
+        if (existing) {
+            duplicateWarnings.push({
+                entityId: item.entityId,
+                action: item.action,
+                previousFile: existing.file,
+                file: item.file,
+            });
+        }
+        group.push({ file: item.file, action: item.action });
+    }
+
+    return { entityGroups, skippedFiles, duplicateWarnings };
 }
 
 /**
@@ -1623,26 +2109,20 @@ async function run() {
             `${allowUpscale ? 'allowUpscale' : 'noUpscale'}${square ? ', square' : ''} ===`
         );
 
-        // Gom nhóm các file theo entity_id
-        const entityGroups = new Map();
-        const skippedFiles = [];
-
-        for (const file of files) {
-            const parsed = parseEntityAndAction(file);
-            if (!parsed) {
-                skippedFiles.push(file);
-                continue;
-            }
-            const { entityId, action } = parsed;
-            if (!entityGroups.has(entityId)) {
-                entityGroups.set(entityId, []);
-            }
-            entityGroups.get(entityId).push({ file, action });
-        }
+        // Gom nhóm các file theo entity_id (hỗ trợ tên 1..N từ và action nhiều thành phần)
+        const { entityGroups, skippedFiles, duplicateWarnings } = groupFilesByEntity(files);
 
         if (skippedFiles.length > 0) {
             for (const f of skippedFiles) {
                 console.warn(`Cảnh báo: Bỏ qua "${f}" vì không đúng cú pháp <entity_id>_<action>.<ext>`);
+            }
+        }
+
+        if (duplicateWarnings.length > 0) {
+            for (const dup of duplicateWarnings) {
+                console.warn(
+                    `Cảnh báo: Trùng action [${dup.entityId}/${dup.action}] giữa "${dup.previousFile}" và "${dup.file}" (file sau sẽ ghi đè).`
+                );
             }
         }
 
@@ -1654,15 +2134,20 @@ async function run() {
                 fs.mkdirSync(entityDir, { recursive: true });
             }
 
-            // Ưu tiên sắp xếp "idle" lên trước nếu có, các action còn lại theo thứ tự chữ cái
+            // Ưu tiên sắp xếp "idle" (và các biến thể "idle_*") lên trước nếu có,
+            // các action còn lại theo thứ tự tự nhiên (skill_1, skill_2, ..., skill_10)
             items.sort((a, b) => {
                 if (a.action === 'idle' && b.action !== 'idle') return -1;
                 if (b.action === 'idle' && a.action !== 'idle') return 1;
-                return a.action.localeCompare(b.action);
+                const aIsIdle = isIdleAction(a.action);
+                const bIsIdle = isIdleAction(b.action);
+                if (aIsIdle && !bIsIdle) return -1;
+                if (bIsIdle && !aIsIdle) return 1;
+                return a.action.localeCompare(b.action, undefined, { numeric: true });
             });
 
             // Đồng bộ tỷ lệ scale (sharedScaleRatio) chuẩn theo idle (hoặc chiều cao trung vị sheet đầu tiên nếu không có idle)
-            const hasIdle = items.some(item => item.action === 'idle');
+            const hasIdle = items.some(item => isIdleAction(item.action));
             let sharedScaleRatio = null;
             let sharedDisplayScale = null;
             const succeededResults = [];
@@ -1722,7 +2207,9 @@ module.exports = {
     printUsage,
     parseCliOptions,
     sanitizeSlug,
+    parseEntityAndActionDetailed,
     parseEntityAndAction,
+    groupFilesByEntity,
     formatEntityDisplayName,
     updateEntityConfig,
     removeBackgroundFloodFill,
