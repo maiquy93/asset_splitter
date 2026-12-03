@@ -1,15 +1,21 @@
 {
   "name": "asset_splitter",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "Hybrid AI (RMBG-1.4) + Physics #808080 Color Decontamination asset splitter",
+  "main": "split.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node split.js",
+    "split": "node split.js",
+    "split:fast": "node split.js --mode=fast",
+    "split:preview": "node split.js --debug-preview",
+    "preview": "node test_dark_preview.js",
+    "test": "node test_dark_preview.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "jimp": "^2.2.1"
   }
 }

@@ -24,3 +24,7 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Local AI model cache & debug previews
+.cache/
+debug_preview/
